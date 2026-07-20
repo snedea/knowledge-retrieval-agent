@@ -220,13 +220,26 @@ async def run_index(settings: Settings, full: bool = False) -> IndexReport:
                 logger.warning("extraction failed, skipping %s: %s", rel, exc)
                 failed += 1
                 continue
-            # Purge stale points first: the new chunking may produce fewer
-            # chunks than the previous pass, and upsert alone would leave
-            # orphans behind.
-            await store.delete_by_path(rel)
-            if chunks:
-                vectors = await embedder.embed([c.text for c in chunks])
-                await store.upsert(chunks, vectors)
+            try:
+                # Purge stale points first: the new chunking may produce
+                # fewer chunks than the previous pass, and upsert alone
+                # would leave orphans behind.
+                await store.delete_by_path(rel)
+                if chunks:
+                    vectors = await embedder.embed([c.text for c in chunks])
+                    await store.upsert(chunks, vectors)
+            except RuntimeError as exc:
+                # Embed and store both retry transients internally before
+                # raising. If a dependency is gone entirely, abort: skipping
+                # every remaining file as "failed" would be a silent
+                # disaster. Otherwise skip this file like a conversion
+                # failure; it is not recorded in the manifest, so the next
+                # run retries it.
+                if not await embedder.ping() or not await store.ping():
+                    raise
+                logger.warning("indexing failed, skipping %s: %s", rel, exc)
+                failed += 1
+                continue
             manifest.upsert(rel, file_hash(path), len(chunks))
             chunks_embedded += len(chunks)
             if n % 50 == 0:
