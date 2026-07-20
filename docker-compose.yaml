@@ -1,0 +1,43 @@
+services:
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: kra-qdrant
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
+    # Qdrant image has no curl/wget; use a TCP healthcheck.
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/6333'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  api:
+    build: .
+    container_name: kra-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    env_file:
+      - .env
+    environment:
+      # Inside the compose network Qdrant is reachable by service name, and
+      # host Ollama via host.docker.internal. These override .env values.
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_HOST: http://host.docker.internal:11434
+      KNOWLEDGE_DB: /srv/state/knowledge.db
+      MANIFEST_PATH: /srv/state/manifest.db
+    volumes:
+      # Hallmark facts, assay queue, and the index manifest are shared
+      # between host CLI and API.
+      - ./state:/srv/state
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  qdrant-data:

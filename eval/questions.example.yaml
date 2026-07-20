@@ -1,0 +1,30 @@
+# Retrieval eval set TEMPLATE. Copy to eval/questions.yaml and replace with
+# questions about YOUR corpus.
+#
+# Each entry: a question and the source file(s) that a correct retrieval must
+# surface (substring match against retrieved paths; any listed substring
+# counts as a hit for that source).
+#
+# Writing a good set:
+# - Cover every project/area you index (a few questions each).
+# - Phrase questions the way you would actually ask them, not as keyword
+#   soup; the eval should measure real usage.
+# - Pick questions whose answer clearly lives in ONE known file, so a miss
+#   is unambiguous.
+# - Re-run after widening the corpus or changing the embed model:
+#   .venv/bin/python eval/run_eval.py
+#
+# Example entries (replace all of these):
+
+- question: How do I deploy the backend service?
+  expected_sources:
+    - backend/README.md
+
+- question: What environment variables does the API server require?
+  expected_sources:
+    - backend/docs/configuration.md
+
+- question: How is user authentication implemented?
+  expected_sources:
+    - docs/architecture.md
+    - backend/README.md
